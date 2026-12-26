@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>星布谷地 · 杂交花退化提示器</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
@@ -18,17 +19,27 @@
       color: var(--ink);
       font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
     }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
     .grid-wrap {
       overflow: auto;
       -webkit-overflow-scrolling: touch;
-      max-height: 70vh;
+      max-height: calc(100dvh - 235px);
+      min-height: 220px;
       padding: 4px 2px;
+      touch-action: pan-x pan-y;
+    }
+    @media (min-width: 768px) {
+      .grid-wrap {
+        max-height: 72vh;
+      }
     }
     .plot-grid {
       display: grid;
       gap: 4px;
       user-select: none;
-      touch-action: manipulation;
+      -webkit-user-select: none;
       width: max-content;
       margin: 0 auto;
     }
@@ -46,44 +57,44 @@
       transition: transform 0.08s ease, box-shadow 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
       overflow: hidden;
     }
-    .cell:active { transform: scale(0.94); }
+    .cell:active { transform: scale(0.93); }
     .cell.empty-in-pick { cursor: default; }
 
-    /* 摆放模式：空格悬停高亮 */
-    .mode-place .cell.empty-cell:hover {
-      border-color: #2563EB;
-      background: #EFF6FF;
-    }
-    .mode-place .cell.empty-cell:hover::after {
-      content: "+";
-      font-size: 16px;
-      font-weight: 700;
-      color: #2563EB;
-      line-height: 1;
-    }
-
-    /* 删除模式：悬停变红提示可删 */
-    .mode-delete .cell.flower:hover,
-    .mode-delete .cell.terrain:hover {
-      border-color: #DC2626 !important;
-      background: #FEE2E2 !important;
-      color: #B91C1C !important;
-      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
-    }
-    .mode-delete .cell.flower:hover::after,
-    .mode-delete .cell.terrain:hover::after {
-      content: "×";
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      font-weight: 800;
-      color: rgba(185, 28, 28, 0.78);
-      background: rgba(254, 226, 226, 0.68);
-      border-radius: 7px;
-      pointer-events: none;
+    /* 仅桌面端鼠标悬停提示 */
+    @media (hover: hover) and (pointer: fine) {
+      .mode-place:not(.delete-sub) .cell.empty-cell:hover {
+        border-color: #2563EB;
+        background: #EFF6FF;
+      }
+      .mode-place:not(.delete-sub) .cell.empty-cell:hover::after {
+        content: "+";
+        font-size: 16px;
+        font-weight: 700;
+        color: #2563EB;
+        line-height: 1;
+      }
+      .delete-sub .cell.flower:hover,
+      .delete-sub .cell.terrain:hover {
+        border-color: #DC2626 !important;
+        background: #FEE2E2 !important;
+        color: #B91C1C !important;
+        box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+      }
+      .delete-sub .cell.flower:hover::after,
+      .delete-sub .cell.terrain:hover::after {
+        content: "×";
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        font-weight: 800;
+        color: rgba(185, 28, 28, 0.78);
+        background: rgba(254, 226, 226, 0.68);
+        border-radius: 7px;
+        pointer-events: none;
+      }
     }
 
     /* 缩容阻塞高亮 */
@@ -158,64 +169,109 @@
       from { opacity: 0; transform: translate(-50%, 10px); }
       to { opacity: 1; transform: translate(-50%, 0); }
     }
+    @media (max-width: 767px) {
+      select, input { font-size: 16px !important; }
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- 极简顶栏 -->
+<body class="min-h-screen flex flex-col pb-20 md:pb-6">
+  <!-- 顶部栏 -->
   <header class="bg-white/95 backdrop-blur border-b border-[#E8E2D7] sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2 flex-wrap">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 h-13 md:h-14 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <h1 class="text-sm sm:text-base font-bold truncate">星布谷地 · 退化提示器</h1>
       </div>
 
-      <!-- 三个显著分色模式按钮 -->
-      <div class="flex items-center gap-1 bg-[#F3EEE5] p-1 rounded-xl border border-[#E5DEC9] shrink-0">
-        <button id="btnModePick" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
+      <!-- 桌面端三槽位：采摘 -1 / 摆放·删除 / 地图设计 -->
+      <div class="hidden md:flex items-center gap-1 bg-[#F3EEE5] p-1 rounded-xl border border-[#E5DEC9] shrink-0">
+        <button id="btnModePick" class="mode-pick-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
           采摘 -1
         </button>
-        <button id="btnModePlace" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
-          摆放
+        <button id="btnModePlace" class="mode-place-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
+          摆放 / 删除
         </button>
-        <button id="btnModeDelete" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
-          删除
+        <button id="btnModeMap" class="mode-map-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap">
+          地图设计
         </button>
       </div>
 
-      <!-- 右侧高频快捷按钮 -->
+      <!-- 右侧快捷操作 -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btnPickAll" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#4D7C5F] text-white hover:bg-[#3F684F] shadow-sm transition cursor-pointer whitespace-nowrap">
+        <button id="btnPickAll" class="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-bold bg-[#4D7C5F] text-white hover:bg-[#3F684F] shadow-sm transition cursor-pointer whitespace-nowrap">
           一键采摘 -1
         </button>
         <button id="btnUndo" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#DCD5C9] text-[#4A463F] hover:bg-[#F5F1EA] disabled:opacity-40 cursor-pointer disabled:cursor-default" disabled>
           撤销
         </button>
-        <button id="btnToggleMenu" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#DCD5C9] text-[#4A463F] hover:bg-[#F5F1EA] cursor-pointer">
-          地图大小 / 清空
-        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-2.5 sm:px-5 pt-2.5 md:pt-3.5 space-y-2.5 flex-1">
+    <!-- 状态提示条 -->
+    <div class="flex items-center justify-between gap-2 text-xs flex-wrap px-0.5">
+      <div id="statusSummary" class="flex items-center gap-2.5 text-[#5B564D]"></div>
+      <div class="flex items-center gap-2 text-[11px] text-[#6F6A61]">
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#2563EB] bg-[#EFF6FF]"></i>蓝7</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#7C3AED] bg-[#F5F3FF]"></i>紫6</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#D97706] bg-[#FFFBEB]"></i>金5</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#DC2626] bg-[#FEF2F2]"></i>剩1</span>
       </div>
     </div>
 
-    <!-- 地图尺寸与管理面板（10×10 ~ 50×50，每 5 格一档） -->
-    <div id="menuBar" class="hidden border-t border-[#EFEAE0] bg-[#FAF8F3]">
-      <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <!-- 摆放 / 删除 专属工具条 -->
+    <section id="placeToolbar" class="hidden bg-[#EFF6FF] rounded-2xl border border-[#BFDBFE] p-2.5 sm:p-3 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap w-full md:w-auto">
+          <div class="flex items-center bg-white/80 p-0.5 rounded-xl border border-[#BFDBFE] self-start">
+            <button id="btnSubFlower" class="px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition">摆花</button>
+            <button id="btnSubTerrain" class="px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition">抠掉地形</button>
+          </div>
+
+          <div id="flowerPickerWrap" class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <select id="speciesSelect" class="flex-1 sm:flex-none sm:min-w-[230px] px-2.5 py-2 md:py-1.5 rounded-xl border border-[#93C5FD] bg-white text-xs font-medium text-[#2B2A27] focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer"></select>
+            <span id="matchedRarityBadge" class="inline-flex items-center px-2.5 py-1.5 md:py-1 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0"></span>
+          </div>
+
+          <span id="terrainHintWrap" class="hidden text-xs text-[#1E3A8A]/85">标记不可种植 / 遮挡区域</span>
+        </div>
+
+        <div class="text-[11px] text-[#1E3A8A]/85">
+          <span class="hidden md:inline">左键摆放/拖动连续铺 · 右键直接删除</span>
+          <span class="md:hidden">点击摆放 · 长按格子进入删除界面</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 手机端长按触发的删除界面条 -->
+    <section id="deleteSubBanner" class="hidden bg-[#FEF2F2] rounded-2xl border-2 border-[#FCA5A5] px-3 py-2.5 text-xs text-[#991B1B] flex items-center justify-between gap-2">
+      <span class="font-bold">删除界面：点击任意花朵或地形即可移除</span>
+      <button id="btnExitDeleteSub" class="px-3 py-1 rounded-lg bg-[#DC2626] text-white font-semibold cursor-pointer shrink-0">
+        退出删除
+      </button>
+    </section>
+
+    <!-- 地图设计面板（原删除位置） -->
+    <section id="mapDesignPanel" class="hidden bg-[#FFFBEB] rounded-2xl border border-[#FCD34D] p-3 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-3 flex-wrap">
           <div class="flex items-center gap-1.5">
-            <span class="text-[#6F6A61] font-medium">下行（高）</span>
-            <button id="btnRowSub" class="px-2 py-1 rounded border border-[#DCD5C9] bg-white hover:bg-[#F5F1EA] font-mono font-bold cursor-pointer">−5</button>
+            <span class="text-[#78350F] font-semibold">下行（高）</span>
+            <button id="btnRowSub" class="w-9 h-8 md:w-auto md:h-auto md:px-2 md:py-1 rounded border border-[#FCD34D] bg-white hover:bg-[#FEF3C7] font-mono font-bold cursor-pointer">−5</button>
             <span id="lblRows" class="font-mono font-bold w-7 text-center text-[#2B2A27]">10</span>
-            <button id="btnRowAdd" class="px-2 py-1 rounded border border-[#DCD5C9] bg-white hover:bg-[#F5F1EA] font-mono font-bold cursor-pointer">+5</button>
+            <button id="btnRowAdd" class="w-9 h-8 md:w-auto md:h-auto md:px-2 md:py-1 rounded border border-[#FCD34D] bg-white hover:bg-[#FEF3C7] font-mono font-bold cursor-pointer">+5</button>
           </div>
 
           <div class="flex items-center gap-1.5">
-            <span class="text-[#6F6A61] font-medium">右列（宽）</span>
-            <button id="btnColSub" class="px-2 py-1 rounded border border-[#DCD5C9] bg-white hover:bg-[#F5F1EA] font-mono font-bold cursor-pointer">−5</button>
+            <span class="text-[#78350F] font-semibold">右列（宽）</span>
+            <button id="btnColSub" class="w-9 h-8 md:w-auto md:h-auto md:px-2 md:py-1 rounded border border-[#FCD34D] bg-white hover:bg-[#FEF3C7] font-mono font-bold cursor-pointer">−5</button>
             <span id="lblCols" class="font-mono font-bold w-7 text-center text-[#2B2A27]">10</span>
-            <button id="btnColAdd" class="px-2 py-1 rounded border border-[#DCD5C9] bg-white hover:bg-[#F5F1EA] font-mono font-bold cursor-pointer">+5</button>
+            <button id="btnColAdd" class="w-9 h-8 md:w-auto md:h-auto md:px-2 md:py-1 rounded border border-[#FCD34D] bg-white hover:bg-[#FEF3C7] font-mono font-bold cursor-pointer">+5</button>
           </div>
 
           <div class="flex items-center gap-1.5">
-            <span class="text-[#6F6A61]">快捷档位</span>
-            <select id="presetSelect" class="px-2 py-1 rounded border border-[#DCD5C9] bg-white text-xs font-mono cursor-pointer">
+            <span class="text-[#78350F]">快捷档位</span>
+            <select id="presetSelect" class="px-2 py-1 rounded border border-[#FCD34D] bg-white text-xs font-mono cursor-pointer">
               <option value="10">10×10</option>
               <option value="15">15×15</option>
               <option value="20">20×20</option>
@@ -227,86 +283,64 @@
               <option value="50">50×50</option>
             </select>
           </div>
-          <span class="text-[11px] text-[#8C8478]">（放大扩右/下，缩小剪右/下）</span>
+          <span class="hidden lg:inline text-[11px] text-[#92400E]/80">放大扩右/下，缩小剪右/下（有花会拦截）</span>
         </div>
 
         <div class="flex items-center gap-1.5">
-          <button id="btnResetCounts" class="px-2.5 py-1 rounded border border-[#CBE0D3] bg-[#EDF5F0] text-[#2F5B41] cursor-pointer">全部补满次数</button>
-          <button id="btnClearAll" class="px-2.5 py-1 rounded border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] cursor-pointer">清空重摆</button>
+          <button id="btnResetCounts" class="flex-1 md:flex-none px-3 py-1.5 md:py-1 rounded-lg border border-[#CBE0D3] bg-[#EDF5F0] text-[#2F5B41] font-medium cursor-pointer">全部补满次数</button>
+          <button id="btnClearAll" class="flex-1 md:flex-none px-3 py-1.5 md:py-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] font-medium cursor-pointer">清空重摆</button>
         </div>
       </div>
-    </div>
-  </header>
-
-  <main class="max-w-6xl w-full mx-auto px-3 sm:px-5 py-3.5 space-y-3 flex-1">
-    <!-- 状态提示条 -->
-    <div class="flex items-center justify-between gap-2 text-xs flex-wrap">
-      <div id="statusSummary" class="flex items-center gap-3 text-[#5B564D]"></div>
-      <div class="flex items-center gap-2.5 text-[11px] text-[#6F6A61]">
-        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#2563EB] bg-[#EFF6FF]"></i>蓝 7</span>
-        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#7C3AED] bg-[#F5F3FF]"></i>紫 6</span>
-        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#D97706] bg-[#FFFBEB]"></i>金 5</span>
-        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded border-2 border-[#DC2626] bg-[#FEF2F2]"></i>剩1预警</span>
-      </div>
-    </div>
-
-    <!-- 摆放模式专属工具条：选花即自动匹配稀有度 -->
-    <section id="placeToolbar" class="hidden bg-[#EFF6FF] rounded-2xl border border-[#BFDBFE] p-3 shadow-sm">
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="flex items-center bg-white/80 p-0.5 rounded-xl border border-[#BFDBFE]">
-            <button id="btnSubFlower" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition">摆花</button>
-            <button id="btnSubTerrain" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition">抠掉地形</button>
-          </div>
-
-          <div id="flowerPickerWrap" class="flex items-center gap-2 flex-wrap">
-            <label for="speciesSelect" class="text-xs font-bold text-[#1E40AF]">选择花种：</label>
-            <select id="speciesSelect" class="min-w-[200px] sm:min-w-[230px] px-2.5 py-1.5 rounded-xl border border-[#93C5FD] bg-white text-xs font-medium text-[#2B2A27] focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer"></select>
-            <span id="matchedRarityBadge" class="inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-bold whitespace-nowrap"></span>
-          </div>
-
-          <span id="terrainHintWrap" class="hidden text-xs text-[#1E3A8A]/85">点击或拖动标记不可种植 / 遮挡区域</span>
-        </div>
-
-        <span class="text-[11px] text-[#1E3A8A]/80">选中花种自动匹配稀有度 · 拖动连续摆放</span>
-      </div>
-    </section>
-
-    <!-- 删除模式专属提示条 -->
-    <section id="deleteBanner" class="hidden bg-[#FEF2F2] rounded-2xl border border-[#FECACA] px-3.5 py-2.5 text-xs text-[#991B1B] flex items-center justify-between gap-2 flex-wrap">
-      <span class="font-bold">删除模式：点击或按住拖动直接移除花朵或恢复地形空缺</span>
-      <span class="text-[11px] opacity-80">误删可随时点右上角「撤销」</span>
     </section>
 
     <!-- 缩容阻塞警告条 -->
-    <section id="shrinkWarnBanner" class="hidden bg-[#FFF7ED] rounded-2xl border border-[#FDBA74] px-3.5 py-2.5 text-xs text-[#9A3412] flex items-center justify-between gap-2 flex-wrap">
+    <section id="shrinkWarnBanner" class="hidden bg-[#FFF7ED] rounded-2xl border border-[#FDBA74] px-3 py-2 text-xs text-[#9A3412] flex items-center justify-between gap-2 flex-wrap">
       <span id="shrinkWarnText" class="font-bold"></span>
       <button id="btnDismissShrinkWarn" class="px-2 py-0.5 rounded bg-white border border-[#FDBA74] text-[#9A3412] cursor-pointer">知道了</button>
     </section>
 
     <!-- 花田主网格 -->
-    <section id="gridCard" class="bg-white rounded-2xl border-2 border-[#E7E1D6] p-2.5 sm:p-3.5 shadow-sm transition-colors">
+    <section id="gridCard" class="bg-white rounded-2xl border-2 border-[#E7E1D6] p-2 sm:p-3.5 shadow-sm transition-colors">
       <div class="grid-wrap" id="gridWrap">
         <div id="plotGrid" class="plot-grid"></div>
       </div>
     </section>
 
-    <p class="text-center text-[11px] text-[#8C8478]">
-      离线本地提示板（自动保存），不读取游戏。右键任意花格可直接补满该格次数。
+    <p class="text-center text-[11px] text-[#8C8478] pb-1">
+      <span class="hidden md:inline">离线本地提示板（自动保存），不读取游戏。采摘模式下右键花格可补满次数。</span>
+      <span class="md:hidden">离线本地提示板 · 采摘模式长按花格补满 · 摆放模式长按进入删除</span>
     </p>
   </main>
 
+  <!-- 手机端专用底部拇指操作栏 -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E8E2D7] safe-bottom">
+    <div class="grid grid-cols-4 gap-1.5 px-2.5 pt-2">
+      <button id="mBtnPick" class="mode-pick-btn py-2.5 rounded-xl text-xs font-bold transition cursor-pointer">
+        采摘 -1
+      </button>
+      <button id="mBtnPlace" class="mode-place-btn py-2.5 rounded-xl text-xs font-bold transition cursor-pointer">
+        摆放/删除
+      </button>
+      <button id="mBtnMap" class="mode-map-btn py-2.5 rounded-xl text-xs font-bold transition cursor-pointer">
+        地图设计
+      </button>
+      <button id="mBtnPickAll" class="py-2.5 rounded-xl text-xs font-bold bg-[#4D7C5F] text-white active:bg-[#3F684F] shadow-sm transition cursor-pointer">
+        一键 -1
+      </button>
+    </div>
+  </nav>
+
   <!-- 轻提示 Toast -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden"></div>
+  <div id="toast" class="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none"></div>
 
   <!-- 确认弹窗 -->
-  <div id="confirmOverlay" class="fixed inset-0 bg-black/30 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+  <div id="confirmOverlay" class="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-[#E7E1D6] shadow-xl w-full max-w-sm p-4 space-y-3">
       <h3 id="confirmTitle" class="text-sm font-bold text-[#2B2A27]"></h3>
       <p id="confirmDesc" class="text-xs text-[#6F6A61] leading-relaxed whitespace-pre-line"></p>
       <div class="flex justify-end gap-2 pt-1">
-        <button id="confirmNo" class="px-3 py-1.5 rounded-lg text-xs bg-[#F5F1EA] text-[#4A463F] cursor-pointer">取消</button>
-        <button id="confirmYes" class="px-3.5 py-1.5 rounded-lg text-xs text-white font-semibold cursor-pointer">确定</button>
+        <button id="confirmNo" class="px-3.5 py-2 md:py-1.5 rounded-lg text-xs bg-[#F5F1EA] text-[#4A463F] cursor-pointer">取消</button>
+        <button id="confirmYes" class="px-4 py-2 md:py-1.5 rounded-lg text-xs text-white font-semibold cursor-pointer">确定</button>
       </div>
     </div>
   </div>
@@ -315,8 +349,7 @@
     (function () {
       "use strict";
 
-      const STORE_KEY = "xingbu_simple_cue_v4";
-      const LEGACY_KEYS = ["xingbu_simple_cue_v3", "xingbu_simple_cue_v2", "xingbu_simple_cue_v1"];
+      const STORE_KEY = "xingbu_simple_cue_v5";
       const MIN_SIZE = 10;
       const MAX_SIZE = 50;
       const STEP = 5;
@@ -328,7 +361,6 @@
         gold: { label: "金色稀有度", short: "金", max: 5, bg: "#FFFBEB", border: "#D97706", text: "#92400E" }
       };
 
-      // 纯文字全称分组，每一种花直接绑定固定稀有度（选花自动匹配，不可手动乱配）
       const FLOWER_GROUPS = [
         {
           group: "雏菊（禾夏）",
@@ -433,42 +465,26 @@
         return Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(n / STEP) * STEP));
       }
 
+      // 初始地图：10×10 全满格（无预设花朵、无预设挖空地形）
       function defaultState() {
         return {
-          mode: "pick", // "pick" | "place" | "delete"
+          mode: "place", // "pick" | "place" | "map"
           placeSub: "flower", // "flower" | "terrain"
           flowerName: "紫霞月季",
           rows: 10,
           cols: 10,
-          cells: {
-            "0,9": { r: "terrain" }, "1,9": { r: "terrain" },
-            "8,0": { r: "terrain" }, "9,0": { r: "terrain" }, "9,1": { r: "terrain" },
-            "1,2": { r: "base", left: 0, sp: "粉月季" },
-            "1,4": { r: "base", left: 0, sp: "蓝月季" },
-            "2,3": { r: "blue", left: 1, sp: "紫霞月季" },
-            "2,5": { r: "blue", left: 5, sp: "紫霞月季" },
-            "3,4": { r: "purple", left: 3, sp: "黑绒百合" },
-            "3,6": { r: "purple", left: 0, sp: "黑绒月季" },
-            "4,6": { r: "gold", left: 4, sp: "寒霜冰凌花" },
-            "5,7": { r: "gold", left: 1, sp: "寒霜冰凌花" }
-          }
+          cells: {}
         };
       }
 
       function loadState() {
         try {
-          let raw = localStorage.getItem(STORE_KEY);
-          if (!raw) {
-            for (const k of LEGACY_KEYS) {
-              raw = localStorage.getItem(k);
-              if (raw) break;
-            }
-          }
+          const raw = localStorage.getItem(STORE_KEY);
           if (raw) {
             const s = JSON.parse(raw);
             if (s && s.cells && s.rows && s.cols) {
-              if (s.mode === "edit") s.mode = "place";
-              if (!s.placeSub) s.placeSub = s.brush === "terrain" ? "terrain" : "flower";
+              if (!["pick", "place", "map"].includes(s.mode)) s.mode = "place";
+              if (!s.placeSub) s.placeSub = "flower";
               if (!s.flowerName || !FLOWER_MAP[s.flowerName]) s.flowerName = "紫霞月季";
               s.rows = snapSize(Math.max(MIN_SIZE, s.rows));
               s.cols = snapSize(Math.max(MIN_SIZE, s.cols));
@@ -484,11 +500,18 @@
       }
 
       let state = loadState();
+      let mobileDeleteMode = false; // 手机端长按进入删除界面
       let undoStack = [];
       let dragging = false;
       let toastTimer = null;
       let confirmAction = null;
       let blockerKeys = new Set();
+      let longPressTimer = null;
+      let longPressFired = false;
+
+      function isMobileViewport() {
+        return window.innerWidth < 768;
+      }
 
       function buildSpeciesSelect() {
         const sel = document.getElementById("speciesSelect");
@@ -531,7 +554,7 @@
       function toast(text) {
         const el = document.getElementById("toast");
         if (toastTimer) clearTimeout(toastTimer);
-        el.innerHTML = `<div class="toast-in px-3.5 py-2 rounded-full bg-[#2B2A27] text-white text-xs shadow-lg">${text}</div>`;
+        el.innerHTML = `<div class="toast-in px-3.5 py-2 rounded-full bg-[#2B2A27] text-white text-xs shadow-lg whitespace-nowrap">${text}</div>`;
         el.classList.remove("hidden");
         toastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
       }
@@ -541,7 +564,7 @@
         document.getElementById("confirmDesc").textContent = desc;
         const yesBtn = document.getElementById("confirmYes");
         yesBtn.textContent = yesText;
-        yesBtn.className = "px-3.5 py-1.5 rounded-lg text-xs text-white font-semibold cursor-pointer " + yesClass;
+        yesBtn.className = "px-4 py-2 md:py-1.5 rounded-lg text-xs text-white font-semibold cursor-pointer " + yesClass;
         confirmAction = onYes;
         const ov = document.getElementById("confirmOverlay");
         ov.classList.remove("hidden");
@@ -557,26 +580,49 @@
 
       function keyOf(r, c) { return r + "," + c; }
 
+      function setMode(m) {
+        state.mode = m;
+        if (m !== "place") mobileDeleteMode = false;
+        saveState();
+        renderAll();
+      }
+
       function renderHeader() {
         const m = state.mode;
-        const pBtn = document.getElementById("btnModePick");
-        const addBtn = document.getElementById("btnModePlace");
-        const delBtn = document.getElementById("btnModeDelete");
+        document.querySelectorAll(".mode-pick-btn").forEach((btn) => {
+          btn.classList.toggle("bg-[#4D7C5F]", m === "pick");
+          btn.classList.toggle("text-white", m === "pick");
+          btn.classList.toggle("shadow-sm", m === "pick");
+          btn.classList.toggle("bg-[#F3EEE5]", m !== "pick" && btn.id === "mBtnPick");
+          btn.classList.toggle("text-[#5B564D]", m !== "pick");
+        });
+        document.querySelectorAll(".mode-place-btn").forEach((btn) => {
+          const active = m === "place";
+          const isDelSub = active && mobileDeleteMode;
+          btn.classList.toggle("bg-[#2563EB]", active && !isDelSub);
+          btn.classList.toggle("bg-[#DC2626]", isDelSub);
+          btn.classList.toggle("text-white", active);
+          btn.classList.toggle("shadow-sm", active);
+          btn.classList.toggle("bg-[#F3EEE5]", !active && btn.id === "mBtnPlace");
+          btn.classList.toggle("text-[#5B564D]", !active);
+        });
+        document.querySelectorAll(".mode-map-btn").forEach((btn) => {
+          btn.classList.toggle("bg-[#D97706]", m === "map");
+          btn.classList.toggle("text-white", m === "map");
+          btn.classList.toggle("shadow-sm", m === "map");
+          btn.classList.toggle("bg-[#F3EEE5]", m !== "map" && btn.id === "mBtnMap");
+          btn.classList.toggle("text-[#5B564D]", m !== "map");
+        });
 
-        pBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap " +
-          (m === "pick" ? "bg-[#4D7C5F] text-white shadow-sm" : "text-[#5B564D] hover:bg-white/60");
-        addBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap " +
-          (m === "place" ? "bg-[#2563EB] text-white shadow-sm" : "text-[#5B564D] hover:bg-white/60");
-        delBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap " +
-          (m === "delete" ? "bg-[#DC2626] text-white shadow-sm" : "text-[#5B564D] hover:bg-white/60");
-
-        document.getElementById("placeToolbar").classList.toggle("hidden", m !== "place");
-        document.getElementById("deleteBanner").classList.toggle("hidden", m !== "delete");
+        document.getElementById("placeToolbar").classList.toggle("hidden", m !== "place" || mobileDeleteMode);
+        document.getElementById("deleteSubBanner").classList.toggle("hidden", !(m === "place" && mobileDeleteMode));
+        document.getElementById("mapDesignPanel").classList.toggle("hidden", m !== "map");
 
         const card = document.getElementById("gridCard");
-        card.classList.remove("border-[#E7E1D6]", "border-[#93C5FD]", "border-[#FCA5A5]");
-        if (m === "place") card.classList.add("border-[#93C5FD]");
-        else if (m === "delete") card.classList.add("border-[#FCA5A5]");
+        card.classList.remove("border-[#E7E1D6]", "border-[#93C5FD]", "border-[#FCA5A5]", "border-[#FCD34D]");
+        if (m === "place" && mobileDeleteMode) card.classList.add("border-[#FCA5A5]");
+        else if (m === "place") card.classList.add("border-[#93C5FD]");
+        else if (m === "map") card.classList.add("border-[#FCD34D]");
         else card.classList.add("border-[#E7E1D6]");
 
         document.getElementById("btnUndo").disabled = undoStack.length === 0;
@@ -596,9 +642,9 @@
         const isTerrain = state.placeSub === "terrain";
         const fBtn = document.getElementById("btnSubFlower");
         const tBtn = document.getElementById("btnSubTerrain");
-        fBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
+        fBtn.className = "px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
           (!isTerrain ? "bg-[#2563EB] text-white" : "text-[#4A463F] hover:bg-[#EFF6FF]");
-        tBtn.className = "px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
+        tBtn.className = "px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
           (isTerrain ? "bg-[#2563EB] text-white" : "text-[#4A463F] hover:bg-[#EFF6FF]");
 
         document.getElementById("flowerPickerWrap").classList.toggle("hidden", isTerrain);
@@ -613,7 +659,7 @@
         badge.style.background = rm.bg;
         badge.style.borderColor = rm.border;
         badge.style.color = rm.text;
-        badge.textContent = "自动匹配：" + rm.label + (rm.max > 0 ? " · " + rm.max + "次" : " · ∞");
+        badge.textContent = rm.short + (rm.max > 0 ? " · " + rm.max + "次" : " · ∞");
       }
 
       function renderSummary() {
@@ -632,19 +678,22 @@
           }
         }
         document.getElementById("statusSummary").innerHTML =
-          `<span>地图 <strong>${state.rows}×${state.cols}</strong></span>` +
+          `<span><strong>${state.rows}×${state.cols}</strong></span>` +
           `<span>共 <strong>${total}</strong> 株</span>` +
-          (warn > 0 ? `<span class="text-red-600 font-bold">${warn} 株剩1次</span>` : "") +
-          (done > 0 ? `<span class="text-slate-500 font-semibold">${done} 株已退化</span>` : "");
+          (warn > 0 ? `<span class="text-red-600 font-bold">${warn} 剩1次</span>` : "") +
+          (done > 0 ? `<span class="text-slate-500 font-semibold">${done} 退化</span>` : "");
       }
 
       function renderGrid() {
         const grid = document.getElementById("plotGrid");
         const m = state.mode;
-        const showTerrainOutline = m === "place" || m === "delete";
-        const cellSize = state.cols >= 35 ? 44 : (state.cols >= 20 ? 50 : 58);
+        const mobile = isMobileViewport();
+        const showTerrainOutline = m === "place" || m === "map";
+        const cellSize = mobile
+          ? (state.cols >= 25 ? 46 : 52)
+          : (state.cols >= 35 ? 44 : (state.cols >= 20 ? 50 : 58));
 
-        grid.className = "plot-grid mode-" + m;
+        grid.className = "plot-grid mode-" + m + (m === "place" && mobileDeleteMode ? " delete-sub" : "");
         grid.style.gridTemplateColumns = `repeat(${state.cols}, ${cellSize}px)`;
         grid.innerHTML = "";
 
@@ -718,7 +767,7 @@
             const banner = document.getElementById("shrinkWarnBanner");
             const sample = blockers.slice(0, 3).map((b) => `第${b.r + 1}行第${b.col + 1}列`).join("、");
             document.getElementById("shrinkWarnText").textContent =
-              `无法缩小到 ${newRows}×${newCols}：待裁掉区域内还有 ${blockers.length} 株花（${sample}${blockers.length > 3 ? " 等" : ""}），已橙框高亮，请先移动或删除后再缩容。`;
+              `无法缩小到 ${newRows}×${newCols}：待裁掉区域内还有 ${blockers.length} 株花（${sample}${blockers.length > 3 ? " 等" : ""}），已橙框高亮，请先移动或删除。`;
             banner.classList.remove("hidden");
             renderGrid();
             return;
@@ -741,11 +790,23 @@
         toast(`地图已调整为 ${newRows}×${newCols}`);
       }
 
+      function refillCell(k) {
+        const cur = state.cells[k];
+        if (cur && cur.r !== "terrain" && cur.r !== "base") {
+          pushUndo();
+          cur.left = RARITY[cur.r].max;
+          saveState();
+          renderGrid();
+          renderSummary();
+          toast("已补满该格次数");
+        }
+      }
+
       function applyPick(k) {
         const cell = state.cells[k];
         if (!cell || cell.r === "terrain" || cell.r === "base") return;
         if (cell.left <= 0) {
-          toast("已退化（右键可补满）");
+          toast("已退化（桌面右键 / 手机长按可补满）");
           return;
         }
         pushUndo();
@@ -834,56 +895,118 @@
       }
 
       const plotGrid = document.getElementById("plotGrid");
+
       plotGrid.addEventListener("pointerdown", (e) => {
         if (e.button === 2) return;
         const cellEl = e.target.closest(".cell");
         if (!cellEl || !cellEl.dataset.k) return;
         const k = cellEl.dataset.k;
+
+        // 手机端触控
+        if (e.pointerType === "touch") {
+          longPressFired = false;
+          if (longPressTimer) clearTimeout(longPressTimer);
+          longPressTimer = setTimeout(() => {
+            longPressFired = true;
+            if (state.mode === "place") {
+              mobileDeleteMode = true;
+              renderAll();
+              toast("已进入删除界面，点击即可移除");
+            } else if (state.mode === "pick") {
+              refillCell(k);
+            }
+          }, 500);
+          return;
+        }
+
+        // 桌面端鼠标左键
         if (state.mode === "place") {
           dragging = true;
           applyPlace(k);
-        } else if (state.mode === "delete") {
-          dragging = true;
-          applyDelete(k);
-        } else {
+        } else if (state.mode === "pick") {
           applyPick(k);
         }
       });
+
+      plotGrid.addEventListener("pointermove", () => {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+      });
+
+      plotGrid.addEventListener("pointerup", (e) => {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+        if (e.pointerType === "touch" && !longPressFired) {
+          const cellEl = e.target.closest(".cell");
+          if (cellEl && cellEl.dataset.k) {
+            const k = cellEl.dataset.k;
+            if (state.mode === "place") {
+              if (mobileDeleteMode) applyDelete(k);
+              else applyPlace(k);
+            } else if (state.mode === "pick") {
+              applyPick(k);
+            }
+          }
+        }
+      });
+
       plotGrid.addEventListener("pointerover", (e) => {
         if (!dragging) return;
         const cellEl = e.target.closest(".cell");
         if (!cellEl || !cellEl.dataset.k) return;
-        const k = cellEl.dataset.k;
-        if (state.mode === "place") applyPlace(k);
-        else if (state.mode === "delete") applyDelete(k);
+        if (state.mode === "place") applyPlace(cellEl.dataset.k);
       });
+
+      // 桌面端右键：摆放模式下直接删除；采摘模式下补满单格次数
       plotGrid.addEventListener("contextmenu", (e) => {
         const cellEl = e.target.closest(".cell");
         if (!cellEl || !cellEl.dataset.k) return;
         e.preventDefault();
         const k = cellEl.dataset.k;
-        const cur = state.cells[k];
-        if (cur && cur.r !== "terrain" && cur.r !== "base") {
-          pushUndo();
-          cur.left = RARITY[cur.r].max;
-          saveState();
-          renderGrid();
-          renderSummary();
-          toast("已补满该格次数");
+        if (state.mode === "place") {
+          applyDelete(k);
+        } else if (state.mode === "pick") {
+          refillCell(k);
         }
       });
 
       window.addEventListener("pointerup", () => { dragging = false; });
-      window.addEventListener("pointercancel", () => { dragging = false; });
-
-      document.getElementById("btnModePick").addEventListener("click", () => { state.mode = "pick"; saveState(); renderAll(); });
-      document.getElementById("btnModePlace").addEventListener("click", () => { state.mode = "place"; saveState(); renderAll(); });
-      document.getElementById("btnModeDelete").addEventListener("click", () => { state.mode = "delete"; saveState(); renderAll(); });
-      document.getElementById("btnPickAll").addEventListener("click", requestPickAll);
-      document.getElementById("btnUndo").addEventListener("click", undo);
-      document.getElementById("btnToggleMenu").addEventListener("click", () => {
-        document.getElementById("menuBar").classList.toggle("hidden");
+      window.addEventListener("pointercancel", () => {
+        dragging = false;
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
       });
+
+      let resizeTimer = null;
+      window.addEventListener("resize", () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(renderGrid, 150);
+      });
+
+      document.querySelectorAll(".mode-pick-btn").forEach((btn) => {
+        btn.addEventListener("click", () => setMode("pick"));
+      });
+      document.querySelectorAll(".mode-place-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mobileDeleteMode = false;
+          setMode("place");
+        });
+      });
+      document.querySelectorAll(".mode-map-btn").forEach((btn) => {
+        btn.addEventListener("click", () => setMode("map"));
+      });
+
+      document.getElementById("btnExitDeleteSub").addEventListener("click", () => {
+        mobileDeleteMode = false;
+        renderAll();
+      });
+
+      document.getElementById("btnPickAll").addEventListener("click", requestPickAll);
+      document.getElementById("mBtnPickAll").addEventListener("click", requestPickAll);
+      document.getElementById("btnUndo").addEventListener("click", undo);
       document.getElementById("btnDismissShrinkWarn").addEventListener("click", () => {
         blockerKeys.clear();
         document.getElementById("shrinkWarnBanner").classList.add("hidden");
