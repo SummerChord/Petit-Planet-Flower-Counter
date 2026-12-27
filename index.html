@@ -25,19 +25,20 @@
     .grid-wrap {
       overflow: auto;
       -webkit-overflow-scrolling: touch;
-      max-height: calc(100dvh - 235px);
+      max-height: calc(100dvh - 245px);
       min-height: 220px;
-      padding: 4px 2px;
+      padding: 6px 4px 18px;
       touch-action: pan-x pan-y;
     }
     @media (min-width: 768px) {
       .grid-wrap {
         max-height: 72vh;
+        padding-bottom: 24px;
       }
     }
     .plot-grid {
       display: grid;
-      gap: 4px;
+      gap: var(--cell-gap, 4px);
       user-select: none;
       -webkit-user-select: none;
       width: max-content;
@@ -45,7 +46,7 @@
     }
     .cell {
       position: relative;
-      border-radius: 9px;
+      border-radius: 8px;
       border: 1.5px dashed #DDD5C7;
       background: #F1ECE2;
       display: flex;
@@ -68,10 +69,15 @@
       }
       .mode-place:not(.delete-sub) .cell.empty-cell:hover::after {
         content: "+";
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
         color: #2563EB;
         line-height: 1;
+      }
+      .mode-map .cell.empty-cell:hover,
+      .mode-map .cell.terrain:hover {
+        border-color: #D97706;
+        background: #FEF3C7;
       }
       .delete-sub .cell.flower:hover,
       .delete-sub .cell.terrain:hover {
@@ -88,11 +94,11 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 22px;
+        font-size: 20px;
         font-weight: 800;
         color: rgba(185, 28, 28, 0.78);
         background: rgba(254, 226, 226, 0.68);
-        border-radius: 7px;
+        border-radius: 6px;
         pointer-events: none;
       }
     }
@@ -125,7 +131,7 @@
         transparent 5px,
         transparent 10px
       );
-      opacity: 0.88;
+      opacity: 0.9;
     }
 
     .cell.flower {
@@ -152,7 +158,6 @@
       box-shadow: none;
     }
     .flower-name {
-      font-size: 9.5px;
       line-height: 1.1;
       text-align: center;
       word-break: break-all;
@@ -170,11 +175,11 @@
       to { opacity: 1; transform: translate(-50%, 0); }
     }
     @media (max-width: 767px) {
-      select, input { font-size: 16px !important; }
+      select, input[type="text"], input[type="number"] { font-size: 16px !important; }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-6">
+<body class="min-h-screen flex flex-col pb-24 md:pb-12">
   <!-- 顶部栏 -->
   <header class="bg-white/95 backdrop-blur border-b border-[#E8E2D7] sticky top-0 z-20">
     <div class="max-w-6xl mx-auto px-3 sm:px-5 h-13 md:h-14 py-2 flex items-center justify-between gap-2">
@@ -219,41 +224,33 @@
       </div>
     </div>
 
-    <!-- 摆放 / 删除 专属工具条 -->
+    <!-- 摆放 / 删除 专属工具条（纯摆花，地形编辑已移入地图设计） -->
     <section id="placeToolbar" class="hidden bg-[#EFF6FF] rounded-2xl border border-[#BFDBFE] p-2.5 sm:p-3 shadow-sm">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap w-full md:w-auto">
-          <div class="flex items-center bg-white/80 p-0.5 rounded-xl border border-[#BFDBFE] self-start">
-            <button id="btnSubFlower" class="px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition">摆花</button>
-            <button id="btnSubTerrain" class="px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition">抠掉地形</button>
-          </div>
-
-          <div id="flowerPickerWrap" class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-            <select id="speciesSelect" class="flex-1 sm:flex-none sm:min-w-[230px] px-2.5 py-2 md:py-1.5 rounded-xl border border-[#93C5FD] bg-white text-xs font-medium text-[#2B2A27] focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer"></select>
-            <span id="matchedRarityBadge" class="inline-flex items-center px-2.5 py-1.5 md:py-1 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0"></span>
-          </div>
-
-          <span id="terrainHintWrap" class="hidden text-xs text-[#1E3A8A]/85">标记不可种植 / 遮挡区域</span>
+        <div class="flex items-center gap-2 flex-wrap w-full md:w-auto">
+          <label for="speciesSelect" class="hidden sm:inline text-xs font-bold text-[#1E40AF] shrink-0">花种全称：</label>
+          <select id="speciesSelect" class="flex-1 sm:flex-none sm:min-w-[240px] px-2.5 py-2 md:py-1.5 rounded-xl border border-[#93C5FD] bg-white text-xs font-medium text-[#2B2A27] focus:outline-none focus:ring-2 focus:ring-[#2563EB] cursor-pointer"></select>
+          <span id="matchedRarityBadge" class="inline-flex items-center px-2.5 py-1.5 md:py-1 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0"></span>
         </div>
 
         <div class="text-[11px] text-[#1E3A8A]/85">
-          <span class="hidden md:inline">左键摆放/拖动连续铺 · 右键直接删除</span>
-          <span class="md:hidden">点击摆放 · 长按格子进入删除界面</span>
+          <span class="hidden md:inline">左键摆放/拖动连续铺 · 右键直接删除 · Ctrl+滚轮缩放</span>
+          <span class="md:hidden">点击摆放 · 长按格子进入删除界面 · 双指缩放</span>
         </div>
       </div>
     </section>
 
     <!-- 手机端长按触发的删除界面条 -->
     <section id="deleteSubBanner" class="hidden bg-[#FEF2F2] rounded-2xl border-2 border-[#FCA5A5] px-3 py-2.5 text-xs text-[#991B1B] flex items-center justify-between gap-2">
-      <span class="font-bold">删除界面：点击任意花朵或地形即可移除</span>
+      <span class="font-bold">删除界面：点击任意花朵即可移除</span>
       <button id="btnExitDeleteSub" class="px-3 py-1 rounded-lg bg-[#DC2626] text-white font-semibold cursor-pointer shrink-0">
         退出删除
       </button>
     </section>
 
-    <!-- 地图设计面板（原删除位置） -->
-    <section id="mapDesignPanel" class="hidden bg-[#FFFBEB] rounded-2xl border border-[#FCD34D] p-3 shadow-sm">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+    <!-- 地图设计面板（含：尺寸扩缩 + 抠掉/恢复地形 + 补满/清空） -->
+    <section id="mapDesignPanel" class="hidden bg-[#FFFBEB] rounded-2xl border border-[#FCD34D] p-3 shadow-sm space-y-2.5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
         <div class="flex items-center gap-3 flex-wrap">
           <div class="flex items-center gap-1.5">
             <span class="text-[#78350F] font-semibold">下行（高）</span>
@@ -283,13 +280,25 @@
               <option value="50">50×50</option>
             </select>
           </div>
-          <span class="hidden lg:inline text-[11px] text-[#92400E]/80">放大扩右/下，缩小剪右/下（有花会拦截）</span>
         </div>
 
         <div class="flex items-center gap-1.5">
           <button id="btnResetCounts" class="flex-1 md:flex-none px-3 py-1.5 md:py-1 rounded-lg border border-[#CBE0D3] bg-[#EDF5F0] text-[#2F5B41] font-medium cursor-pointer">全部补满次数</button>
           <button id="btnClearAll" class="flex-1 md:flex-none px-3 py-1.5 md:py-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] font-medium cursor-pointer">清空重摆</button>
         </div>
+      </div>
+
+      <!-- 地形编辑条（已从摆放模式移入此处） -->
+      <div class="pt-2 border-t border-[#FDE68A] flex items-center justify-between gap-2 flex-wrap text-xs">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[#78350F] font-semibold">地形编辑：</span>
+          <button id="btnTerrainCarve" class="px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition">抠掉地形（不可种）</button>
+          <button id="btnTerrainRestore" class="px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition">恢复地形（空地）</button>
+        </div>
+        <span class="text-[11px] text-[#92400E]/80">
+          <span class="hidden md:inline">在网格上点击或拖动抠掉/恢复地形，右键可直接恢复</span>
+          <span class="md:hidden">点击格子抠掉或恢复地形</span>
+        </span>
       </div>
     </section>
 
@@ -307,10 +316,18 @@
     </section>
 
     <p class="text-center text-[11px] text-[#8C8478] pb-1">
-      <span class="hidden md:inline">离线本地提示板（自动保存），不读取游戏。采摘模式下右键花格可补满次数。</span>
-      <span class="md:hidden">离线本地提示板 · 采摘模式长按花格补满 · 摆放模式长按进入删除</span>
+      <span class="hidden md:inline">离线本地提示板（自动保存） · Ctrl + 滚轮缩放网格 · 采摘模式右键花格补满次数</span>
+      <span class="md:hidden">离线本地提示板 · 双指缩放网格 · 采摘长按补满 · 摆放长按进删除</span>
     </p>
   </main>
+
+  <!-- 右下角悬浮缩放条 -->
+  <div id="zoomBar" class="fixed bottom-20 md:bottom-4 right-3 z-20 flex items-center gap-1.5 bg-white/95 backdrop-blur border border-[#DDD5C7] rounded-full px-2.5 py-1.5 shadow-md text-xs">
+    <button id="btnZoomOut" class="w-6 h-6 rounded-full hover:bg-[#F3EEE5] text-[#4A463F] font-bold flex items-center justify-center cursor-pointer" title="缩小">−</button>
+    <input id="zoomSlider" type="range" min="40" max="200" step="5" value="100" class="w-20 sm:w-24 accent-[#4D7C5F] cursor-pointer" title="缩放比例">
+    <button id="btnZoomIn" class="w-6 h-6 rounded-full hover:bg-[#F3EEE5] text-[#4A463F] font-bold flex items-center justify-center cursor-pointer" title="放大">+</button>
+    <button id="btnZoomReset" class="font-mono text-[11px] font-semibold text-[#4D7C5F] min-w-[38px] text-center hover:underline cursor-pointer" title="重置为 100%">100%</button>
+  </div>
 
   <!-- 手机端专用底部拇指操作栏 -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E8E2D7] safe-bottom">
@@ -331,7 +348,7 @@
   </nav>
 
   <!-- 轻提示 Toast -->
-  <div id="toast" class="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none"></div>
+  <div id="toast" class="fixed bottom-32 md:bottom-14 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none"></div>
 
   <!-- 确认弹窗 -->
   <div id="confirmOverlay" class="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
@@ -349,10 +366,13 @@
     (function () {
       "use strict";
 
-      const STORE_KEY = "xingbu_simple_cue_v5";
+      const STORE_KEY = "xingbu_simple_cue_v6";
+      const LEGACY_KEYS = ["xingbu_simple_cue_v5", "xingbu_simple_cue_v4"];
       const MIN_SIZE = 10;
       const MAX_SIZE = 50;
       const STEP = 5;
+      const MIN_ZOOM = 40;
+      const MAX_ZOOM = 200;
 
       const RARITY = {
         base: { label: "基础/母株", short: "母", max: 0, bg: "#F8FAFC", border: "#94A3B8", text: "#475569" },
@@ -361,31 +381,10 @@
         gold: { label: "金色稀有度", short: "金", max: 5, bg: "#FFFBEB", border: "#D97706", text: "#92400E" }
       };
 
+      // 完整 14 种鲜花与全部基础色/稀有色（纯文字无图标，选花自动匹配稀有度）
       const FLOWER_GROUPS = [
         {
-          group: "雏菊（禾夏）",
-          items: [
-            { id: "白雏菊", name: "白雏菊", r: "base" },
-            { id: "黄雏菊", name: "黄雏菊", r: "base" },
-            { id: "青雏菊", name: "青雏菊", r: "base" },
-            { id: "香槟雏菊", name: "香槟雏菊", r: "blue" },
-            { id: "青夏雏菊", name: "青夏雏菊", r: "blue" },
-            { id: "堇紫雏菊", name: "堇紫雏菊", r: "purple" }
-          ]
-        },
-        {
-          group: "月季（禾夏）",
-          items: [
-            { id: "粉月季", name: "粉月季", r: "base" },
-            { id: "蓝月季", name: "蓝月季", r: "base" },
-            { id: "青月季", name: "青月季", r: "base" },
-            { id: "紫霞月季", name: "紫霞月季", r: "blue" },
-            { id: "奶黄月季", name: "奶黄月季", r: "blue" },
-            { id: "黑绒月季", name: "黑绒月季", r: "purple" }
-          ]
-        },
-        {
-          group: "百合（禾夏）",
+          group: "百合（禾夏常驻）",
           items: [
             { id: "白百合", name: "白百合", r: "base" },
             { id: "黄百合", name: "黄百合", r: "base" },
@@ -396,7 +395,30 @@
           ]
         },
         {
-          group: "向日葵（塔法）",
+          group: "月季（禾夏常驻）",
+          items: [
+            { id: "粉月季", name: "粉月季", r: "base" },
+            { id: "蓝月季", name: "蓝月季", r: "base" },
+            { id: "青月季", name: "青月季", r: "base" },
+            { id: "紫霞月季", name: "紫霞月季", r: "blue" },
+            { id: "奶黄月季", name: "奶黄月季", r: "blue" },
+            { id: "黑绒月季", name: "黑绒月季", r: "purple" }
+          ]
+        },
+        {
+          group: "小雏菊（禾夏常驻）",
+          items: [
+            { id: "白雏菊", name: "白雏菊", r: "base" },
+            { id: "黄雏菊", name: "黄雏菊", r: "base" },
+            { id: "青雏菊", name: "青雏菊", r: "base" },
+            { id: "淡粉雏菊", name: "淡粉雏菊", r: "blue" },
+            { id: "香槟雏菊", name: "香槟雏菊", r: "blue" },
+            { id: "青夏雏菊", name: "青夏雏菊", r: "blue" },
+            { id: "堇紫雏菊", name: "堇紫雏菊", r: "purple" }
+          ]
+        },
+        {
+          group: "向日葵（塔法常驻）",
           items: [
             { id: "红向日葵", name: "红向日葵", r: "base" },
             { id: "黄向日葵", name: "黄向日葵", r: "base" },
@@ -407,10 +429,10 @@
           ]
         },
         {
-          group: "帝王花（塔法）",
+          group: "帝王花（塔法常驻）",
           items: [
-            { id: "白帝王花", name: "白帝王花", r: "base" },
             { id: "紫帝王花", name: "紫帝王花", r: "base" },
+            { id: "白帝王花", name: "白帝王花", r: "base" },
             { id: "红帝王花", name: "红帝王花", r: "base" },
             { id: "奶桃帝王花", name: "奶桃帝王花", r: "blue" },
             { id: "瑰茶帝王花", name: "瑰茶帝王花", r: "blue" },
@@ -418,26 +440,111 @@
           ]
         },
         {
-          group: "朱顶红（塔法）",
+          group: "朱顶红 / 孤挺花（塔法常驻）",
           items: [
-            { id: "白朱顶红", name: "白朱顶红", r: "base" },
-            { id: "红朱顶红", name: "红朱顶红", r: "base" },
             { id: "橘朱顶红", name: "橘朱顶红", r: "base" },
-            { id: "奶桃朱顶红", name: "奶桃朱顶红", r: "blue" },
+            { id: "红朱顶红", name: "红朱顶红", r: "base" },
+            { id: "白朱顶红", name: "白朱顶红", r: "base" },
             { id: "雀黄朱顶红", name: "雀黄朱顶红", r: "blue" },
+            { id: "奶桃朱顶红", name: "奶桃朱顶红", r: "blue" },
             { id: "青夏朱顶红", name: "青夏朱顶红", r: "purple" }
           ]
         },
         {
           group: "冰凌花（星海）",
           items: [
-            { id: "白冰凌花", name: "白冰凌花", r: "base" },
-            { id: "红冰凌花", name: "红冰凌花", r: "base" },
             { id: "橙冰凌花", name: "橙冰凌花", r: "base" },
-            { id: "奶桃冰凌花", name: "奶桃冰凌花", r: "blue" },
+            { id: "红冰凌花", name: "红冰凌花", r: "base" },
+            { id: "白冰凌花", name: "白冰凌花", r: "base" },
             { id: "奶黄冰凌花", name: "奶黄冰凌花", r: "blue" },
+            { id: "奶桃冰凌花", name: "奶桃冰凌花", r: "blue" },
             { id: "浅蓝冰凌花", name: "浅蓝冰凌花", r: "purple" },
             { id: "寒霜冰凌花", name: "寒霜冰凌花", r: "gold" }
+          ]
+        },
+        {
+          group: "风铃草（星海）",
+          items: [
+            { id: "白风铃草", name: "白风铃草", r: "base" },
+            { id: "青风铃草", name: "青风铃草", r: "base" },
+            { id: "黄花风铃草", name: "黄花风铃草", r: "base" },
+            { id: "浅粉风铃草", name: "浅粉风铃草", r: "blue" },
+            { id: "淡蓝风铃草", name: "淡蓝风铃草", r: "blue" },
+            { id: "绯粉风铃草", name: "绯粉风铃草", r: "purple" },
+            { id: "星漫风铃草", name: "星漫风铃草", r: "gold" }
+          ]
+        },
+        {
+          group: "小理花（星海）",
+          items: [
+            { id: "黄小理花", name: "黄小理花", r: "base" },
+            { id: "橙小理花", name: "橙小理花", r: "base" },
+            { id: "青小理花", name: "青小理花", r: "base" },
+            { id: "淡粉小理花", name: "淡粉小理花", r: "blue" },
+            { id: "奶黄小理花", name: "奶黄小理花", r: "blue" },
+            { id: "嫣紫小理花", name: "嫣紫小理花", r: "purple" },
+            { id: "奶桃小理花", name: "奶桃小理花", r: "gold" }
+          ]
+        },
+        {
+          group: "紫罗兰（星海）",
+          items: [
+            { id: "紫罗兰", name: "紫罗兰", r: "base" },
+            { id: "粉紫罗兰", name: "粉紫罗兰", r: "base" },
+            { id: "青紫罗兰", name: "青紫罗兰", r: "base" },
+            { id: "嫣红紫罗兰", name: "嫣红紫罗兰", r: "blue" },
+            { id: "鹅黄紫罗兰", name: "鹅黄紫罗兰", r: "blue" },
+            { id: "嫣夜紫罗兰", name: "嫣夜紫罗兰", r: "purple" },
+            { id: "雾绒紫罗兰", name: "雾绒紫罗兰", r: "purple" },
+            { id: "星什紫罗兰", name: "星什紫罗兰", r: "gold" }
+          ]
+        },
+        {
+          group: "美人蕉（星海）",
+          items: [
+            { id: "橙美人蕉", name: "橙美人蕉", r: "base" },
+            { id: "黄美人蕉", name: "黄美人蕉", r: "base" },
+            { id: "红美人蕉", name: "红美人蕉", r: "base" },
+            { id: "炽金美人蕉", name: "炽金美人蕉", r: "blue" },
+            { id: "奶桃美人蕉", name: "奶桃美人蕉", r: "blue" },
+            { id: "玉金美人蕉", name: "玉金美人蕉", r: "purple" },
+            { id: "香槟美人蕉", name: "香槟美人蕉", r: "gold" }
+          ]
+        },
+        {
+          group: "松叶牡丹（星海）",
+          items: [
+            { id: "白松叶牡丹", name: "白松叶牡丹", r: "base" },
+            { id: "紫松叶牡丹", name: "紫松叶牡丹", r: "base" },
+            { id: "黄松叶牡丹", name: "黄松叶牡丹", r: "base" },
+            { id: "嫣红松叶牡丹", name: "嫣红松叶牡丹", r: "blue" },
+            { id: "炽橙松叶牡丹", name: "炽橙松叶牡丹", r: "blue" },
+            { id: "奶桃松叶牡丹", name: "奶桃松叶牡丹", r: "purple" },
+            { id: "霞粉松叶牡丹", name: "霞粉松叶牡丹", r: "purple" },
+            { id: "绮霞松叶牡丹", name: "绮霞松叶牡丹", r: "gold" }
+          ]
+        },
+        {
+          group: "百子莲（星海）",
+          items: [
+            { id: "蓝百子莲", name: "蓝百子莲", r: "base" },
+            { id: "紫百子莲", name: "紫百子莲", r: "base" },
+            { id: "白百子莲", name: "白百子莲", r: "base" },
+            { id: "蓝白百子莲", name: "蓝白百子莲", r: "blue" },
+            { id: "奶桃百子莲", name: "奶桃百子莲", r: "blue" },
+            { id: "摇蓝百子莲", name: "摇蓝百子莲", r: "purple" },
+            { id: "黑绒百子莲", name: "黑绒百子莲", r: "gold" }
+          ]
+        },
+        {
+          group: "矮牵牛（星海）",
+          items: [
+            { id: "白矮牵牛", name: "白矮牵牛", r: "base" },
+            { id: "红矮牵牛", name: "红矮牵牛", r: "base" },
+            { id: "紫矮牵牛", name: "紫矮牵牛", r: "base" },
+            { id: "浅紫矮牵牛", name: "浅紫矮牵牛", r: "blue" },
+            { id: "朝颜矮牵牛", name: "朝颜矮牵牛", r: "blue" },
+            { id: "浅蓝矮牵牛", name: "浅蓝矮牵牛", r: "purple" }
           ]
         },
         {
@@ -465,12 +572,16 @@
         return Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(n / STEP) * STEP));
       }
 
-      // 初始地图：10×10 全满格（无预设花朵、无预设挖空地形）
+      function clampZoom(z) {
+        return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(z)));
+      }
+
       function defaultState() {
         return {
           mode: "place", // "pick" | "place" | "map"
-          placeSub: "flower", // "flower" | "terrain"
+          terrainAction: "carve", // "carve" | "restore"
           flowerName: "紫霞月季",
+          zoom: 100,
           rows: 10,
           cols: 10,
           cells: {}
@@ -479,13 +590,20 @@
 
       function loadState() {
         try {
-          const raw = localStorage.getItem(STORE_KEY);
+          let raw = localStorage.getItem(STORE_KEY);
+          if (!raw) {
+            for (const k of LEGACY_KEYS) {
+              raw = localStorage.getItem(k);
+              if (raw) break;
+            }
+          }
           if (raw) {
             const s = JSON.parse(raw);
             if (s && s.cells && s.rows && s.cols) {
               if (!["pick", "place", "map"].includes(s.mode)) s.mode = "place";
-              if (!s.placeSub) s.placeSub = "flower";
+              if (!["carve", "restore"].includes(s.terrainAction)) s.terrainAction = "carve";
               if (!s.flowerName || !FLOWER_MAP[s.flowerName]) s.flowerName = "紫霞月季";
+              s.zoom = clampZoom(s.zoom || 100);
               s.rows = snapSize(Math.max(MIN_SIZE, s.rows));
               s.cols = snapSize(Math.max(MIN_SIZE, s.cols));
               return s;
@@ -500,7 +618,7 @@
       }
 
       let state = loadState();
-      let mobileDeleteMode = false; // 手机端长按进入删除界面
+      let mobileDeleteMode = false;
       let undoStack = [];
       let dragging = false;
       let toastTimer = null;
@@ -508,6 +626,10 @@
       let blockerKeys = new Set();
       let longPressTimer = null;
       let longPressFired = false;
+
+      // 双指缩放状态
+      let pinchStartDist = null;
+      let pinchStartZoom = 100;
 
       function isMobileViewport() {
         return window.innerWidth < 768;
@@ -587,6 +709,19 @@
         renderAll();
       }
 
+      function setZoom(z, persist) {
+        const next = clampZoom(z);
+        state.zoom = next;
+        renderZoomBar();
+        renderGrid();
+        if (persist) saveState();
+      }
+
+      function renderZoomBar() {
+        document.getElementById("zoomSlider").value = String(state.zoom);
+        document.getElementById("btnZoomReset").textContent = state.zoom + "%";
+      }
+
       function renderHeader() {
         const m = state.mode;
         document.querySelectorAll(".mode-pick-btn").forEach((btn) => {
@@ -636,20 +771,18 @@
         if (state.rows === state.cols && state.rows >= MIN_SIZE && state.rows <= MAX_SIZE && state.rows % STEP === 0) {
           presetSel.value = String(state.rows);
         }
+
+        // 地图设计面板里的地形编辑按钮状态
+        const carveBtn = document.getElementById("btnTerrainCarve");
+        const restoreBtn = document.getElementById("btnTerrainRestore");
+        const isCarve = state.terrainAction === "carve";
+        carveBtn.className = "px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition " +
+          (isCarve ? "bg-[#D97706] text-white border-[#D97706]" : "bg-white text-[#78350F] border-[#FCD34D] hover:bg-[#FEF3C7]");
+        restoreBtn.className = "px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition " +
+          (!isCarve ? "bg-[#4D7C5F] text-white border-[#4D7C5F]" : "bg-white text-[#78350F] border-[#FCD34D] hover:bg-[#FEF3C7]");
       }
 
       function renderPlaceToolbar() {
-        const isTerrain = state.placeSub === "terrain";
-        const fBtn = document.getElementById("btnSubFlower");
-        const tBtn = document.getElementById("btnSubTerrain");
-        fBtn.className = "px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
-          (!isTerrain ? "bg-[#2563EB] text-white" : "text-[#4A463F] hover:bg-[#EFF6FF]");
-        tBtn.className = "px-3 py-1.5 md:py-1 rounded-lg text-xs font-semibold cursor-pointer transition " +
-          (isTerrain ? "bg-[#2563EB] text-white" : "text-[#4A463F] hover:bg-[#EFF6FF]");
-
-        document.getElementById("flowerPickerWrap").classList.toggle("hidden", isTerrain);
-        document.getElementById("terrainHintWrap").classList.toggle("hidden", !isTerrain);
-
         const sel = document.getElementById("speciesSelect");
         if (sel && FLOWER_MAP[state.flowerName]) sel.value = state.flowerName;
 
@@ -688,12 +821,20 @@
         const grid = document.getElementById("plotGrid");
         const m = state.mode;
         const mobile = isMobileViewport();
-        const showTerrainOutline = m === "place" || m === "map";
-        const cellSize = mobile
+        const showTerrainOutline = m === "map";
+        const baseCellSize = mobile
           ? (state.cols >= 25 ? 46 : 52)
           : (state.cols >= 35 ? 44 : (state.cols >= 20 ? 50 : 58));
 
+        const scale = state.zoom / 100;
+        const cellSize = Math.max(20, Math.round(baseCellSize * scale));
+        const gapSize = Math.max(2, Math.round(4 * scale));
+        const nameFont = Math.max(7, Math.round(9.5 * scale));
+        const numFont = Math.max(9, Math.round((baseCellSize < 50 ? 12 : 14) * scale));
+        const showName = cellSize >= 34;
+
         grid.className = "plot-grid mode-" + m + (m === "place" && mobileDeleteMode ? " delete-sub" : "");
+        grid.style.setProperty("--cell-gap", gapSize + "px");
         grid.style.gridTemplateColumns = `repeat(${state.cols}, ${cellSize}px)`;
         grid.innerHTML = "";
 
@@ -709,9 +850,9 @@
 
             if (cell && cell.r === "terrain") {
               el.className = "cell terrain" + (showTerrainOutline ? " visible-terrain" : "");
-              if (showTerrainOutline) {
+              if (showTerrainOutline && cellSize >= 30) {
                 el.textContent = "地形";
-                el.style.fontSize = "10px";
+                el.style.fontSize = Math.max(8, Math.round(10 * scale)) + "px";
               }
             } else if (cell) {
               const isBase = cell.r === "base";
@@ -723,8 +864,8 @@
               el.className = cls;
 
               const nameText = String(cell.sp || "");
-              const nameHtml = nameText
-                ? `<span class="flower-name font-medium opacity-90">${escapeHtml(nameText)}</span>`
+              const nameHtml = showName && nameText
+                ? `<span class="flower-name font-medium opacity-90" style="font-size:${nameFont}px">${escapeHtml(nameText)}</span>`
                 : "";
               const numText = isBase ? "∞" : (left <= 0 ? "退" : String(left));
 
@@ -733,7 +874,7 @@
 
               el.innerHTML =
                 nameHtml +
-                `<span class="font-extrabold font-mono leading-none ${cellSize < 50 ? "text-xs" : "text-sm"} ${nameText ? "mt-0.5" : ""}">${numText}</span>`;
+                `<span class="font-extrabold font-mono leading-none ${showName && nameText ? "mt-0.5" : ""}" style="font-size:${numFont}px">${numText}</span>`;
             } else {
               el.className = "cell empty-cell" + (m === "pick" ? " empty-in-pick" : "");
             }
@@ -851,20 +992,18 @@
         });
       }
 
-      function applyPlace(k) {
+      function applyPlaceFlower(k) {
         const cur = state.cells[k];
-        if (state.placeSub === "terrain") {
-          if (cur && cur.r === "terrain") return;
-          pushUndo();
-          state.cells[k] = { r: "terrain" };
-        } else {
-          const spName = state.flowerName;
-          const rKey = getRarityForFlower(spName);
-          const max = RARITY[rKey].max;
-          if (cur && cur.r === rKey && cur.sp === spName) return;
-          pushUndo();
-          state.cells[k] = { r: rKey, left: max, sp: spName };
+        if (cur && cur.r === "terrain") {
+          toast("这里是已抠掉的地形，请在「地图设计」中恢复");
+          return;
         }
+        const spName = state.flowerName;
+        const rKey = getRarityForFlower(spName);
+        const max = RARITY[rKey].max;
+        if (cur && cur.r === rKey && cur.sp === spName) return;
+        pushUndo();
+        state.cells[k] = { r: rKey, left: max, sp: spName };
         if (blockerKeys.has(k)) {
           blockerKeys.delete(k);
           if (blockerKeys.size === 0) document.getElementById("shrinkWarnBanner").classList.add("hidden");
@@ -874,8 +1013,9 @@
         renderSummary();
       }
 
-      function applyDelete(k) {
-        if (!state.cells[k]) return;
+      function applyDeleteFlower(k) {
+        const cur = state.cells[k];
+        if (!cur || cur.r === "terrain") return;
         pushUndo();
         delete state.cells[k];
         if (blockerKeys.has(k)) {
@@ -887,14 +1027,77 @@
         renderSummary();
       }
 
+      function applyTerrainEdit(k, forceRestore) {
+        const cur = state.cells[k];
+        const doRestore = forceRestore || state.terrainAction === "restore";
+        if (doRestore) {
+          if (cur && cur.r === "terrain") {
+            pushUndo();
+            delete state.cells[k];
+            saveState();
+            renderGrid();
+            renderSummary();
+          }
+        } else {
+          if (cur && cur.r === "terrain") return;
+          pushUndo();
+          state.cells[k] = { r: "terrain" };
+          if (blockerKeys.has(k)) {
+            blockerKeys.delete(k);
+            if (blockerKeys.size === 0) document.getElementById("shrinkWarnBanner").classList.add("hidden");
+          }
+          saveState();
+          renderGrid();
+          renderSummary();
+        }
+      }
+
       function renderAll() {
         renderHeader();
         renderPlaceToolbar();
+        renderZoomBar();
         renderSummary();
         renderGrid();
       }
 
+      const gridWrap = document.getElementById("gridWrap");
       const plotGrid = document.getElementById("plotGrid");
+
+      // 桌面端 Ctrl + 滚轮缩放（兼容 Mac Cmd + 滚轮）
+      gridWrap.addEventListener("wheel", (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 10 : -10;
+        setZoom(state.zoom + delta, true);
+      }, { passive: false });
+
+      // 手机端双指捏合缩放
+      function touchDist(t1, t2) {
+        const dx = t1.clientX - t2.clientX;
+        const dy = t1.clientY - t2.clientY;
+        return Math.hypot(dx, dy);
+      }
+      gridWrap.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+          pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+          pinchStartZoom = state.zoom;
+        }
+      }, { passive: true });
+      gridWrap.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && pinchStartDist) {
+          e.preventDefault();
+          const curDist = touchDist(e.touches[0], e.touches[1]);
+          const ratio = curDist / pinchStartDist;
+          setZoom(pinchStartZoom * ratio, false);
+        }
+      }, { passive: false });
+      gridWrap.addEventListener("touchend", (e) => {
+        if (e.touches.length < 2 && pinchStartDist !== null) {
+          pinchStartDist = null;
+          saveState();
+        }
+      }, { passive: true });
 
       plotGrid.addEventListener("pointerdown", (e) => {
         if (e.button === 2) return;
@@ -902,7 +1105,6 @@
         if (!cellEl || !cellEl.dataset.k) return;
         const k = cellEl.dataset.k;
 
-        // 手机端触控
         if (e.pointerType === "touch") {
           longPressFired = false;
           if (longPressTimer) clearTimeout(longPressTimer);
@@ -911,7 +1113,7 @@
             if (state.mode === "place") {
               mobileDeleteMode = true;
               renderAll();
-              toast("已进入删除界面，点击即可移除");
+              toast("已进入删除界面，点击花朵即可移除");
             } else if (state.mode === "pick") {
               refillCell(k);
             }
@@ -919,34 +1121,32 @@
           return;
         }
 
-        // 桌面端鼠标左键
         if (state.mode === "place") {
           dragging = true;
-          applyPlace(k);
+          applyPlaceFlower(k);
+        } else if (state.mode === "map") {
+          dragging = true;
+          applyTerrainEdit(k, false);
         } else if (state.mode === "pick") {
           applyPick(k);
         }
       });
 
       plotGrid.addEventListener("pointermove", () => {
-        if (longPressTimer) {
-          clearTimeout(longPressTimer);
-          longPressTimer = null;
-        }
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
       });
 
       plotGrid.addEventListener("pointerup", (e) => {
-        if (longPressTimer) {
-          clearTimeout(longPressTimer);
-          longPressTimer = null;
-        }
-        if (e.pointerType === "touch" && !longPressFired) {
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+        if (e.pointerType === "touch" && !longPressFired && pinchStartDist === null) {
           const cellEl = e.target.closest(".cell");
           if (cellEl && cellEl.dataset.k) {
             const k = cellEl.dataset.k;
             if (state.mode === "place") {
-              if (mobileDeleteMode) applyDelete(k);
-              else applyPlace(k);
+              if (mobileDeleteMode) applyDeleteFlower(k);
+              else applyPlaceFlower(k);
+            } else if (state.mode === "map") {
+              applyTerrainEdit(k, false);
             } else if (state.mode === "pick") {
               applyPick(k);
             }
@@ -958,20 +1158,19 @@
         if (!dragging) return;
         const cellEl = e.target.closest(".cell");
         if (!cellEl || !cellEl.dataset.k) return;
-        if (state.mode === "place") applyPlace(cellEl.dataset.k);
+        const k = cellEl.dataset.k;
+        if (state.mode === "place") applyPlaceFlower(k);
+        else if (state.mode === "map") applyTerrainEdit(k, false);
       });
 
-      // 桌面端右键：摆放模式下直接删除；采摘模式下补满单格次数
       plotGrid.addEventListener("contextmenu", (e) => {
         const cellEl = e.target.closest(".cell");
         if (!cellEl || !cellEl.dataset.k) return;
         e.preventDefault();
         const k = cellEl.dataset.k;
-        if (state.mode === "place") {
-          applyDelete(k);
-        } else if (state.mode === "pick") {
-          refillCell(k);
-        }
+        if (state.mode === "place") applyDeleteFlower(k);
+        else if (state.mode === "map") applyTerrainEdit(k, true);
+        else if (state.mode === "pick") refillCell(k);
       });
 
       window.addEventListener("pointerup", () => { dragging = false; });
@@ -986,23 +1185,34 @@
         resizeTimer = setTimeout(renderGrid, 150);
       });
 
-      document.querySelectorAll(".mode-pick-btn").forEach((btn) => {
-        btn.addEventListener("click", () => setMode("pick"));
-      });
-      document.querySelectorAll(".mode-place-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          mobileDeleteMode = false;
-          setMode("place");
-        });
-      });
-      document.querySelectorAll(".mode-map-btn").forEach((btn) => {
-        btn.addEventListener("click", () => setMode("map"));
-      });
+      document.querySelectorAll(".mode-pick-btn").forEach((btn) => btn.addEventListener("click", () => setMode("pick")));
+      document.querySelectorAll(".mode-place-btn").forEach((btn) => btn.addEventListener("click", () => {
+        mobileDeleteMode = false;
+        setMode("place");
+      }));
+      document.querySelectorAll(".mode-map-btn").forEach((btn) => btn.addEventListener("click", () => setMode("map")));
 
       document.getElementById("btnExitDeleteSub").addEventListener("click", () => {
         mobileDeleteMode = false;
         renderAll();
       });
+
+      document.getElementById("btnTerrainCarve").addEventListener("click", () => {
+        state.terrainAction = "carve";
+        saveState();
+        renderHeader();
+      });
+      document.getElementById("btnTerrainRestore").addEventListener("click", () => {
+        state.terrainAction = "restore";
+        saveState();
+        renderHeader();
+      });
+
+      document.getElementById("btnZoomOut").addEventListener("click", () => setZoom(state.zoom - 10, true));
+      document.getElementById("btnZoomIn").addEventListener("click", () => setZoom(state.zoom + 10, true));
+      document.getElementById("btnZoomReset").addEventListener("click", () => setZoom(100, true));
+      document.getElementById("zoomSlider").addEventListener("input", (e) => setZoom(Number(e.target.value), false));
+      document.getElementById("zoomSlider").addEventListener("change", () => saveState());
 
       document.getElementById("btnPickAll").addEventListener("click", requestPickAll);
       document.getElementById("mBtnPickAll").addEventListener("click", requestPickAll);
@@ -1011,17 +1221,6 @@
         blockerKeys.clear();
         document.getElementById("shrinkWarnBanner").classList.add("hidden");
         renderGrid();
-      });
-
-      document.getElementById("btnSubFlower").addEventListener("click", () => {
-        state.placeSub = "flower";
-        saveState();
-        renderPlaceToolbar();
-      });
-      document.getElementById("btnSubTerrain").addEventListener("click", () => {
-        state.placeSub = "terrain";
-        saveState();
-        renderPlaceToolbar();
       });
 
       document.getElementById("speciesSelect").addEventListener("change", (e) => {
