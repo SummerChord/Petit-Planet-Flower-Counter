@@ -296,6 +296,71 @@
       color: rgba(30, 58, 138, 0.85);
     }
 
+    .search-flower {
+      width: 120px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid #93C5FD;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .search-flower:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--blue);
+    }
+
+    .search-clear {
+      border: none;
+      background: rgba(37, 99, 235, 0.12);
+      color: #1E40AF;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .recent-row {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #DBEAFE;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+
+    .recent-label {
+      color: #1E40AF;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .recent-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1.5px solid;
+      background: #FFFFFF;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.08s, box-shadow 0.12s;
+    }
+
+    .recent-chip:active { transform: scale(0.95); }
+    .recent-chip.is-active {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.32);
+    }
+
     .panel-delete {
       background: var(--red-bg);
       border: 2px solid var(--red-border);
@@ -864,7 +929,8 @@
       .panel-place-inner { flex-direction: row; align-items: center; justify-content: space-between; }
       .picker-group { width: auto; }
       .picker-label { display: inline; }
-      .select-flower { flex: none; min-width: 240px; padding: 6px 10px; }
+      .select-flower { flex: none; min-width: 230px; padding: 6px 10px; }
+      .search-flower { width: 132px; padding: 6px 10px; }
       .rarity-badge { padding: 4px 10px; }
       .map-row { flex-direction: row; align-items: center; justify-content: space-between; }
       .btn-step { width: auto; height: auto; padding: 4px 8px; }
@@ -916,7 +982,9 @@
     <section id="placeToolbar" class="panel panel-place hidden">
       <div class="panel-place-inner">
         <div class="picker-group">
-          <label for="speciesSelect" class="picker-label">花种全称：</label>
+          <label for="speciesSearch" class="picker-label">花种：</label>
+          <input id="speciesSearch" type="text" class="search-flower" placeholder="搜索花种" autocomplete="off">
+          <button id="btnClearSearch" class="search-clear hidden" type="button" title="清空搜索">×</button>
           <select id="speciesSelect" class="select-flower"></select>
           <span id="matchedRarityBadge" class="rarity-badge"></span>
         </div>
@@ -924,6 +992,10 @@
           <span class="desktop-only">左键摆放/拖动连续铺 · 右键直接删除 · Ctrl+滚轮缩放</span>
           <span class="mobile-only">点击摆放 · 长按格子进入删除界面 · 双指缩放</span>
         </div>
+      </div>
+      <div id="recentRow" class="recent-row hidden">
+        <span class="recent-label">最近常用：</span>
+        <div id="recentList" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
       </div>
     </section>
 
@@ -1251,11 +1323,14 @@
         return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(z)));
       }
 
+      const MAX_RECENT = 5;
+
       function defaultState() {
         return {
           mode: "place",
           terrainAction: "carve",
           flowerName: "紫霞月季",
+          recent: [],
           zoom: 100,
           rows: 10,
           cols: 10,
@@ -1278,6 +1353,8 @@
               if (!["pick", "place", "map"].includes(s.mode)) s.mode = "place";
               if (!["carve", "restore"].includes(s.terrainAction)) s.terrainAction = "carve";
               if (!s.flowerName || !FLOWER_MAP[s.flowerName]) s.flowerName = "紫霞月季";
+              if (!Array.isArray(s.recent)) s.recent = [];
+              s.recent = s.recent.filter((id) => !!FLOWER_MAP[id]).slice(0, MAX_RECENT);
               s.zoom = clampZoom(s.zoom || 100);
               s.rows = snapSize(Math.max(MIN_SIZE, s.rows));
               s.cols = snapSize(Math.max(MIN_SIZE, s.cols));
@@ -1308,13 +1385,32 @@
         return window.innerWidth < 768;
       }
 
+      let searchQuery = "";
+
+      function pushRecent(flowerId) {
+        if (!FLOWER_MAP[flowerId]) return;
+        if (!Array.isArray(state.recent)) state.recent = [];
+        state.recent = [flowerId].concat(state.recent.filter((id) => id !== flowerId)).slice(0, MAX_RECENT);
+      }
+
       function buildSpeciesSelect() {
         const sel = document.getElementById("speciesSelect");
+        const q = searchQuery.trim().toLowerCase();
         sel.innerHTML = "";
+        let firstMatch = null;
+        let hasCurrent = false;
+
         FLOWER_GROUPS.forEach((grp) => {
+          const matches = grp.items.filter((item) => {
+            if (!q) return true;
+            return item.name.toLowerCase().includes(q) || grp.group.toLowerCase().includes(q);
+          });
+          if (!matches.length) return;
           const og = document.createElement("optgroup");
           og.label = grp.group;
-          grp.items.forEach((item) => {
+          matches.forEach((item) => {
+            if (firstMatch === null) firstMatch = item.id;
+            if (item.id === state.flowerName) hasCurrent = true;
             const rm = RARITY[item.r];
             const opt = document.createElement("option");
             opt.value = item.id;
@@ -1323,7 +1419,54 @@
           });
           sel.appendChild(og);
         });
-        sel.value = FLOWER_MAP[state.flowerName] ? state.flowerName : "紫霞月季";
+
+        if (firstMatch === null) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "无匹配花种";
+          opt.disabled = true;
+          sel.appendChild(opt);
+          return;
+        }
+
+        if (hasCurrent) {
+          sel.value = state.flowerName;
+        } else {
+          state.flowerName = firstMatch;
+          sel.value = firstMatch;
+        }
+      }
+
+      function renderRecent() {
+        const row = document.getElementById("recentRow");
+        const list = document.getElementById("recentList");
+        const items = (state.recent || []).filter((id) => !!FLOWER_MAP[id]).slice(0, MAX_RECENT);
+        if (!items.length) {
+          row.classList.add("hidden");
+          list.innerHTML = "";
+          return;
+        }
+        row.classList.remove("hidden");
+        list.innerHTML = "";
+        items.forEach((id) => {
+          const info = FLOWER_MAP[id];
+          const rm = RARITY[info.r];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "recent-chip" + (state.flowerName === id ? " is-active" : "");
+          btn.style.background = rm.bg;
+          btn.style.borderColor = rm.border;
+          btn.style.color = rm.text;
+          btn.textContent = info.name;
+          btn.addEventListener("click", () => {
+            state.flowerName = id;
+            pushRecent(id);
+            saveState();
+            buildSpeciesSelect();
+            renderPlaceToolbar();
+          });
+          list.appendChild(btn);
+        });
       }
 
       function pushUndo() {
@@ -1441,6 +1584,7 @@
         badge.style.borderColor = rm.border;
         badge.style.color = rm.text;
         badge.textContent = rm.short + (rm.max > 0 ? " · " + rm.max + "次" : " · ∞");
+        renderRecent();
       }
 
       function renderSummary() {
@@ -1650,11 +1794,13 @@
         if (cur && cur.r === rKey && cur.sp === spName) return;
         pushUndo();
         state.cells[k] = { r: rKey, left: max, sp: spName };
+        pushRecent(spName);
         if (blockerKeys.has(k)) {
           blockerKeys.delete(k);
           if (blockerKeys.size === 0) document.getElementById("shrinkWarnBanner").classList.add("hidden");
         }
         saveState();
+        renderPlaceToolbar();
         renderGrid();
         renderSummary();
       }
@@ -1867,9 +2013,28 @@
       });
 
       document.getElementById("speciesSelect").addEventListener("change", (e) => {
+        if (!e.target.value) return;
         state.flowerName = e.target.value;
+        pushRecent(state.flowerName);
         saveState();
         renderPlaceToolbar();
+      });
+
+      const searchInput = document.getElementById("speciesSearch");
+      const clearSearchBtn = document.getElementById("btnClearSearch");
+      searchInput.addEventListener("input", () => {
+        searchQuery = searchInput.value;
+        clearSearchBtn.classList.toggle("hidden", !searchQuery);
+        buildSpeciesSelect();
+        renderPlaceToolbar();
+      });
+      clearSearchBtn.addEventListener("click", () => {
+        searchQuery = "";
+        searchInput.value = "";
+        clearSearchBtn.classList.add("hidden");
+        buildSpeciesSelect();
+        renderPlaceToolbar();
+        searchInput.focus();
       });
 
       document.getElementById("btnRowSub").addEventListener("click", () => tryResize(state.rows - STEP, state.cols));
